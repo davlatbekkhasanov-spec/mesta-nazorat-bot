@@ -640,3 +640,13 @@ def build_employee_tg_ids_dict() -> dict[str, int]:
     for tid, emp in TG_EMPLOYEE.items():
         out[emp] = int(tid)
     return out
+
+
+# —— Mesta config / access (bot.config) ——
+DAVLATBEK_ADMIN_ID = 1432810519
+DEFAULT_GROUP_ID = -1001877019294
+BUILTIN_ADMIN_IDS: frozenset[int] = frozenset({DAVLATBEK_ADMIN_ID})
+
+
+def builtin_team_ids() -> frozenset[int]:
+    return all_team_tg_ids() | BUILTIN_ADMIN_IDS
