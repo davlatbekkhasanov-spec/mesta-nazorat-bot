@@ -102,9 +102,9 @@ async def main() -> None:
         upd = event.update
         try:
             if upd.message:
-                await upd.message.answer("⚠️ Ichki xato. Qayta urinib ko'ring.")
+                await upd.message.answer("⚠️ Внутренняя ошибка. Попробуйте ещё раз.")
             elif upd.callback_query:
-                await upd.callback_query.answer("Xato", show_alert=True)
+                await upd.callback_query.answer("Ошибка", show_alert=True)
         except Exception:
             pass
         return True

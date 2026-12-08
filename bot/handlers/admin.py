@@ -19,8 +19,8 @@ def _is_admin(user_id: int) -> bool:
 async def stat_today(message: Message, db: AsyncSession) -> None:
     uid = message.from_user.id if message.from_user else 0
     if not _is_admin(uid):
-        return await message.answer("⛔ Faqat admin.")
-    report = await build_period_report(db, days=None, title="Bugungi statistika")
+        return await message.answer("⛔ Только для администратора.")
+    report = await build_period_report(db, days=None, title="Статистика за сегодня")
     await message.answer(format_report(report))
 
 
@@ -28,8 +28,8 @@ async def stat_today(message: Message, db: AsyncSession) -> None:
 async def stat_week(message: Message, db: AsyncSession) -> None:
     uid = message.from_user.id if message.from_user else 0
     if not _is_admin(uid):
-        return await message.answer("⛔ Faqat admin.")
-    report = await build_period_report(db, days=7, title="Haftalik statistika")
+        return await message.answer("⛔ Только для администратора.")
+    report = await build_period_report(db, days=7, title="Статистика за неделю")
     await message.answer(format_report(report))
 
 
@@ -37,6 +37,6 @@ async def stat_week(message: Message, db: AsyncSession) -> None:
 async def stat_month(message: Message, db: AsyncSession) -> None:
     uid = message.from_user.id if message.from_user else 0
     if not _is_admin(uid):
-        return await message.answer("⛔ Faqat admin.")
-    report = await build_period_report(db, days=30, title="Oylik statistika")
+        return await message.answer("⛔ Только для администратора.")
+    report = await build_period_report(db, days=30, title="Статистика за месяц")
     await message.answer(format_report(report))

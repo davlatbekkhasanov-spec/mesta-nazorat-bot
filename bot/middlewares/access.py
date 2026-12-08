@@ -23,7 +23,7 @@ class TeamAccessMiddleware(BaseMiddleware):
             return await handler(event, data)
 
         await event.answer(
-            "⛔ <b>Bu bot faqat jamoa a'zolari uchun.</b>\n\n"
-            "Agar siz jamoada bo'lsangiz, administratorga Telegram IDingizni yuboring."
+            "⛔ <b>Этот бот только для сотрудников команды.</b>\n\n"
+            "Если вы в команде — отправьте администратору свой Telegram ID."
         )
         return None

@@ -53,7 +53,7 @@ async def get_or_create_user(session: AsyncSession, telegram_id: int, full_name:
         if canon and user.full_name != canon:
             user.full_name = canon
         return user
-    user = User(telegram_id=telegram_id, full_name=canon or full_name or "Noma'lum")
+    user = User(telegram_id=telegram_id, full_name=canon or full_name or "Неизвестно")
     session.add(user)
     await session.flush()
     return user
@@ -103,7 +103,7 @@ async def get_open_session(session: AsyncSession, telegram_id: int) -> WorkSessi
 async def start_session(session: AsyncSession, telegram_id: int, full_name: str) -> tuple[WorkSession | None, str]:
     existing = await get_open_session(session, telegram_id)
     if existing:
-        return None, "Sizda ochiq mesta bor. Avval yakunlang yoki davom eting."
+        return None, "У вас уже есть открытая смена. Сначала завершите или продолжите."
 
     user = await get_or_create_user(session, telegram_id, full_name)
     ws = WorkSession(
@@ -122,11 +122,11 @@ async def start_session(session: AsyncSession, telegram_id: int, full_name: str)
 async def pause_session(session: AsyncSession, telegram_id: int) -> tuple[SessionView | None, str]:
     ws = await get_open_session(session, telegram_id)
     if not ws:
-        return None, "Ochiq mesta yo'q."
+        return None, "Нет открытой смены."
     if ws.status == SessionStatus.awaiting_positions:
-        return None, "Pozitsiya sonini kiriting."
+        return None, "Введите число позиций."
     if ws.status == SessionStatus.paused:
-        return None, "Allaqachon pauzada."
+        return None, "Уже на паузе."
 
     ws.status = SessionStatus.paused
     ws.paused_at = now_dt()
@@ -137,9 +137,9 @@ async def pause_session(session: AsyncSession, telegram_id: int) -> tuple[Sessio
 async def resume_session(session: AsyncSession, telegram_id: int) -> tuple[SessionView | None, str]:
     ws = await get_open_session(session, telegram_id)
     if not ws:
-        return None, "Ochiq mesta yo'q."
+        return None, "Нет открытой смены."
     if ws.status != SessionStatus.paused:
-        return None, "Pauza yo'q."
+        return None, "Паузы нет."
 
     _close_pause(ws)
     ws.status = SessionStatus.active
@@ -150,7 +150,7 @@ async def resume_session(session: AsyncSession, telegram_id: int) -> tuple[Sessi
 async def request_finish(session: AsyncSession, telegram_id: int) -> tuple[WorkSession | None, str]:
     ws = await get_open_session(session, telegram_id)
     if not ws:
-        return None, "Ochiq mesta yo'q."
+        return None, "Нет открытой смены."
     if ws.status == SessionStatus.awaiting_positions:
         return ws, ""
 
@@ -165,11 +165,11 @@ async def complete_finish(
     session: AsyncSession, telegram_id: int, positions: int
 ) -> tuple[SessionView | None, str]:
     if positions <= 0:
-        return None, "Pozitsiya soni 0 dan katta bo'lishi kerak."
+        return None, "Число позиций должно быть больше 0."
 
     ws = await get_open_session(session, telegram_id)
     if not ws or ws.status != SessionStatus.awaiting_positions:
-        return None, "Yakunlash jarayoni topilmadi. «Yakunlash» tugmasini bosing."
+        return None, "Завершение не найдено. Нажмите «Завершить»."
 
     ws.total_positions = positions
     ws.status = SessionStatus.finished

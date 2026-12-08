@@ -12,10 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.config import get_settings
 from bot.handlers.states import FinishStates
 from bot.keyboards.worker import (
-    BTN_FINISH,
-    BTN_PAUSE,
-    BTN_RESUME,
-    BTN_START,
+    BTN_FINISH_SET,
+    BTN_PAUSE_SET,
+    BTN_RESUME_SET,
+    BTN_START_SET,
     worker_active_kb,
     worker_idle_kb,
     worker_paused_kb,
@@ -54,8 +54,11 @@ log = logging.getLogger(__name__)
 
 
 def _user(message: Message) -> tuple[int, str]:
+    from bot.employee_registry import operator_display_name
+
     u = message.from_user
-    return (u.id if u else 0, (u.full_name if u else "") or "Noma'lum")
+    uid = u.id if u else 0
+    return uid, operator_display_name(uid, u.full_name if u else None)
 
 
 def _keyboard_for_open(ws) -> object:
@@ -76,9 +79,9 @@ async def _reply_open_session(
             await state.set_state(FinishStates.waiting_positions)
             await state.update_data(session_id=ws.id)
         await message.answer(
-            "🏁 <b>Yakunlash davom etmoqda</b>\n\n"
-            "Nechta pozitsiya qildingiz?\n"
-            "Faqat raqam yuboring yoki /start bilan bekor qiling.",
+            "🏁 <b>Завершение продолжается</b>\n\n"
+            "Сколько позиций сделали?\n"
+            "Отправьте только число или отмените через /start.",
             reply_markup=worker_idle_kb(),
         )
         return
@@ -86,7 +89,7 @@ async def _reply_open_session(
     uid, _ = _user(message)
     kb = _keyboard_for_open(ws)
     if bot:
-        name = ws.user.full_name if ws.user else "Noma'lum"
+        name = ws.user.full_name if ws.user else "Неизвестно"
         timer_text = live_timer.render_ws(ws, name)
         timer_msg = await message.answer(timer_text, reply_markup=kb)
         await live_timer.attach(
@@ -98,11 +101,11 @@ async def _reply_open_session(
         )
         return
 
-    status = "⏸ pauzada" if ws.status == SessionStatus.paused else "▶️ ishlayapti"
+    status = "⏸ на паузе" if ws.status == SessionStatus.paused else "▶️ работает"
     await message.answer(
-        f"⚠️ <b>Sizda ochiq mesta bor</b> ({status})\n\n"
-        f"Boshlangan: <b>{fmt_hm(ws.started_at)}</b>\n\n"
-        "Davom eting, «Yakunlash» bosing yoki yangi ish uchun /start yuboring.",
+        f"⚠️ <b>У вас уже есть открытая смена</b> ({status})\n\n"
+        f"Начало: <b>{fmt_hm(ws.started_at)}</b>\n\n"
+        "Продолжите, нажмите «Завершить» или отправьте /start для новой смены.",
         reply_markup=kb,
     )
 
@@ -122,7 +125,7 @@ async def _push_hub(db: AsyncSession, *, tg_id: int, summary: str, session_id: i
 
 
 @router.message(Command("start_mesta"))
-@router.message(F.text == BTN_START)
+@router.message(F.text.in_(BTN_START_SET))
 async def cmd_start_mesta(message: Message, bot: Bot, db: AsyncSession, state: FSMContext) -> None:
     uid, name = _user(message)
     existing = await get_open_session(db, uid)
@@ -140,7 +143,7 @@ async def cmd_start_mesta(message: Message, bot: Bot, db: AsyncSession, state: F
         user_name=full_name,
         activity_type="mesta",
     )
-    await send_group(bot, group_started_message(name=full_name))
+    await send_group(bot, group_started_message(name=full_name, tg_id=uid))
     timer_text = live_timer.render_ws(ws, ws.user.full_name)
     timer_msg = await message.answer(timer_text, reply_markup=worker_active_kb())
     await live_timer.attach(
@@ -153,7 +156,7 @@ async def cmd_start_mesta(message: Message, bot: Bot, db: AsyncSession, state: F
 
 
 @router.message(Command("pause_mesta"))
-@router.message(F.text == BTN_PAUSE)
+@router.message(F.text.in_(BTN_PAUSE_SET))
 async def cmd_pause(message: Message, bot: Bot, db: AsyncSession) -> None:
     uid, _ = _user(message)
     view, err = await pause_session(db, uid)
@@ -169,13 +172,13 @@ async def cmd_pause(message: Message, bot: Bot, db: AsyncSession) -> None:
         status="paused",
     )
     await message.answer(
-        "⏸ <b>Pauza</b>\n\nSekundomer to'xtadi. Davom etish uchun tugmani bosing.",
+        "⏸ <b>Пауза</b>\n\nСекундомер остановлен. Нажмите кнопку, чтобы продолжить.",
         reply_markup=worker_paused_kb(),
     )
 
 
 @router.message(Command("resume_mesta"))
-@router.message(F.text == BTN_RESUME)
+@router.message(F.text.in_(BTN_RESUME_SET))
 async def cmd_resume(message: Message, bot: Bot, db: AsyncSession) -> None:
     uid, _ = _user(message)
     view, err = await resume_session(db, uid)
@@ -191,26 +194,26 @@ async def cmd_resume(message: Message, bot: Bot, db: AsyncSession) -> None:
         status="active",
     )
     await message.answer(
-        "▶️ <b>Davom etildi</b>\n\nSekundomer qayta ishlayapti.",
+        "▶️ <b>Продолжено</b>\n\nСекундомер снова идёт.",
         reply_markup=worker_active_kb(),
     )
 
 
 @router.message(Command("finish_mesta"))
-@router.message(F.text == BTN_FINISH)
+@router.message(F.text.in_(BTN_FINISH_SET))
 async def cmd_finish(message: Message, bot: Bot, state: FSMContext, db: AsyncSession) -> None:
     uid, _ = _user(message)
     ws, err = await request_finish(db, uid)
     if err:
         return await message.answer(f"⚠️ {err}")
     assert ws
-    await live_timer.stop_with_work_time(bot, uid, header="🏁 <b>Sekundomer to'xtadi</b>")
+    await live_timer.stop_with_work_time(bot, uid, header="🏁 <b>Секундомер остановлен</b>")
     await state.set_state(FinishStates.waiting_positions)
     await state.update_data(session_id=ws.id)
     await message.answer(
-        "🏁 <b>Yakunlash</b>\n\n"
-        "Nechta pozitsiya qildingiz?\n"
-        "Faqat raqam yuboring, masalan: <code>25</code>",
+        "🏁 <b>Завершение</b>\n\n"
+        "Сколько позиций сделали?\n"
+        "Отправьте только число, например: <code>25</code>",
         reply_markup=worker_idle_kb(),
     )
 
@@ -237,26 +240,26 @@ async def finish_positions(message: Message, bot: Bot, db: AsyncSession, state: 
     hub_summary = compact_hub_summary(ws, view.norm)
     await _push_hub(db, tg_id=uid, summary=hub_summary, session_id=ws.id)
     push_session_end_background(tg_id=uid, bot_key="mesta", activity_type="mesta")
-    await send_group(bot, group_finished_message(name=view.user.full_name))
+    await send_group(bot, group_finished_message(name=view.user.full_name, tg_id=uid))
     await message.answer(report, reply_markup=worker_idle_kb())
 
 
 @router.message(FinishStates.waiting_positions)
 async def finish_positions_invalid(message: Message) -> None:
-    await message.answer("⚠️ Faqat musbat raqam kiriting, masalan: <code>18</code>")
+    await message.answer("⚠️ Введите положительное число, например: <code>18</code>")
 
 
 @router.message(Command("active_mesta"))
 async def cmd_active(message: Message, db: AsyncSession) -> None:
     views = await list_active_sessions(db)
     if not views:
-        return await message.answer("Hozir mesta bilan ishlayotganlar yo'q.")
-    lines = ["<b>Hozir mesta bilan ishlayotganlar:</b>\n"]
+        return await message.answer("Сейчас никто не работает с местами хранения.")
+    lines = ["<b>Сейчас работают с местами хранения:</b>\n"]
     for i, v in enumerate(views, 1):
-        status = "⏸ pauza" if v.session.status == "paused" else "▶️ ish"
+        status = "⏸ пауза" if v.session.status == "paused" else "▶️ работа"
         lines.append(
             f"{i}. <b>{v.user.full_name}</b> ({status})\n"
-            f"   Boshlagan: {fmt_hm(v.session.started_at)}\n"
-            f"   Ish vaqti: {fmt_minutes(v.norm.work_minutes)}"
+            f"   Начало: {fmt_hm(v.session.started_at)}\n"
+            f"   Время работы: {fmt_minutes(v.norm.work_minutes)}"
         )
     await message.answer("\n".join(lines))

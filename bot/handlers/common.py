@@ -26,19 +26,19 @@ async def cmd_start(message: Message, bot: Bot, db: AsyncSession, state: FSMCont
     extra = ""
     if cleared:
         extra = (
-            f"\n\n🔄 Eski ochiq mesta bekor qilindi (<b>{cleared}</b> ta). "
-            "Yangi ishni boshlashingiz mumkin."
+            f"\n\n🔄 Старая открытая смена отменена (<b>{cleared}</b>). "
+            "Можно начать новую работу."
         )
 
     await message.answer(
-        "👋 <b>Mesta Nazorat Bot</b>\n\n"
-        f"Mesta qo'yish jarayoni — norma: <b>1 pozitsiya = {mpp:g} daqiqa</b>.\n\n"
-        "<b>Jarayon:</b>\n"
-        "▶️ Boshlash → onlayn sekundomer ishlaydi\n"
-        "⏸ Pauza → vaqt to'xtaydi\n"
-        "🏁 Yakunlash → nechta pozitsiya qilganingizni kiriting\n\n"
-        "Bot normaga tushganingizni yoki bekor sarflangan vaqtni hisoblab beradi."
+        "👋 <b>Бот мест хранения</b>\n\n"
+        f"Расстановка мест — норма: <b>1 позиция = {mpp:g} мин</b>.\n\n"
+        "<b>Как работать:</b>\n"
+        "▶️ Начать → идёт онлайн-секундомер\n"
+        "⏸ Пауза → время останавливается\n"
+        "🏁 Завершить → введите, сколько позиций сделали\n\n"
+        "Бот считает, уложились ли вы в норму или сэкономили время."
         f"{extra}\n\n"
-        "Admin: /stat_today · /stat_week · /stat_month",
+        "Админ: /stat_today · /stat_week · /stat_month",
         reply_markup=worker_idle_kb(),
     )

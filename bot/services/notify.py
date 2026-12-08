@@ -17,7 +17,7 @@ _SEP = "━━━━━━━━━━━━━━━━━"
 
 
 def _he(name: str) -> str:
-    return html.escape((name or "Noma'lum").strip() or "Noma'lum")
+    return html.escape((name or "Неизвестно").strip() or "Неизвестно")
 
 
 async def send_worker(bot: Bot, telegram_id: int, text: str) -> bool:
@@ -43,12 +43,26 @@ async def send_group(bot: Bot, text: str) -> bool:
         return False
 
 
-def group_started_message(*, name: str) -> str:
-    return f"🚛  <b>{_he(name)}</b> mesta qo'yish ishlarini boshladi"
+def group_started_message(*, name: str, tg_id: int | None = None) -> str:
+    from bot.employee_registry import is_female_employee
+
+    verb = (
+        "начала расставлять места хранения"
+        if is_female_employee(tg_id, name)
+        else "начал расставлять места хранения"
+    )
+    return f"🚛  <b>{_he(name)}</b> {verb}"
 
 
-def group_finished_message(*, name: str) -> str:
-    return f"🏁  <b>{_he(name)}</b> mesta qo'yish ishlarini yakunladi"
+def group_finished_message(*, name: str, tg_id: int | None = None) -> str:
+    from bot.employee_registry import is_female_employee
+
+    verb = (
+        "закончила расставлять места хранения"
+        if is_female_employee(tg_id, name)
+        else "закончил расставлять места хранения"
+    )
+    return f"🏁  <b>{_he(name)}</b> {verb}"
 
 
 def start_message(*, name: str, started_at) -> str:
@@ -56,19 +70,22 @@ def start_message(*, name: str, started_at) -> str:
 
 
 def pause_message(*, name: str) -> str:
-    return f"⏸ <b>Pauza</b>\n\n👤 <b>{name}</b>"
+    return f"⏸ <b>Пауза</b>\n\n👤 <b>{name}</b>"
 
 
-def resume_message(*, name: str) -> str:
-    return f"▶️ <b>Davom etdi</b>\n\n👤 <b>{name}</b>"
+def resume_message(*, name: str, tg_id: int | None = None) -> str:
+    from bot.employee_registry import is_female_employee
+
+    verb = "Продолжила" if is_female_employee(tg_id, name) else "Продолжил"
+    return f"▶️ <b>{verb}</b>\n\n👤 <b>{name}</b>"
 
 
 def work_reminder_message(*, name: str, work_minutes: float) -> str:
     return (
-        "⏰ <b>Eslatma</b>\n\n"
+        "⏰ <b>Напоминание</b>\n\n"
         f"👤 <b>{name}</b>\n"
-        f"⏱ Ish vaqti: <b>{fmt_minutes(work_minutes)}</b>\n\n"
-        "Tayyor bo'lgach «Yakunlash» tugmasini bosing va pozitsiya sonini kiriting."
+        f"⏱ Время работы: <b>{fmt_minutes(work_minutes)}</b>\n\n"
+        "Когда готово — нажмите «Завершить» и введите число позиций."
     )
 
 
@@ -77,30 +94,30 @@ def _finish_banner(*, waste: float, saved: float, mpp: float, pts: int) -> tuple
     if waste >= 0.5:
         pct = min(100.0, waste / max(waste + 0.01, 1) * 100)
         if waste >= mpp * 2:
-            banner = "🚨 <b>DIQQAT! JIDDIY KECHIKISH</b> 🚨"
+            banner = "🚨 <b>ВНИМАНИЕ! СИЛЬНОЕ ОТСТАВАНИЕ</b> 🚨"
         else:
-            banner = "⚠️ <b>NORMADAN SEKIN</b> ⚠️"
-        verdict = f"❌ Ortiqcha vaqt: <b>{fmt_minutes(waste)}</b>"
+            banner = "⚠️ <b>МЕДЛЕННЕЕ НОРМЫ</b> ⚠️"
+        verdict = f"❌ Лишнее время: <b>{fmt_minutes(waste)}</b>"
         bar = progress_bar(pct, positive=False)
         return banner, verdict, bar
 
     if saved >= mpp:
         pct = min(100.0, saved / max(saved + 0.01, 1) * 100)
         if pts >= 3:
-            banner = "🔥🔥 <b>AJOYIB! SUPER TEZ!</b> 🔥🔥"
+            banner = "🔥🔥 <b>ОТЛИЧНО! ОЧЕНЬ БЫСТРО!</b> 🔥🔥"
         else:
-            banner = "🔥 <b>AJOYIB! VAQT TEJALDINGIZ!</b> 🔥"
-        verdict = f"⚡ Tejash: <b>{fmt_minutes(saved)}</b>"
+            banner = "🔥 <b>ОТЛИЧНО! СЭКОНОМИЛИ ВРЕМЯ!</b> 🔥"
+        verdict = f"⚡ Экономия: <b>{fmt_minutes(saved)}</b>"
         bar = progress_bar(pct, positive=True)
         return banner, verdict, bar
 
     if saved > 0.5:
-        banner = "✨ <b>YAXSHI! NORMADA</b> ✨"
-        verdict = f"⚡ Tejash: <b>{fmt_minutes(saved)}</b>"
+        banner = "✨ <b>ХОРОШО! В НОРМЕ</b> ✨"
+        verdict = f"⚡ Экономия: <b>{fmt_minutes(saved)}</b>"
         bar = progress_bar(min(100.0, saved / mpp * 100), positive=True)
         return banner, verdict, bar
 
-    banner = "✅ <b>NORMADA YAKUNLANDI</b> ✅"
+    banner = "✅ <b>ЗАВЕРШЕНО ПО НОРМЕ</b> ✅"
     return banner, "", progress_bar(100, positive=True)
 
 
@@ -130,22 +147,22 @@ def finish_message(
     kaizen_line = ""
     if pts > 0:
         stars = "⭐" * min(pts, 5)
-        kaizen_line = f"🏆 Kaizen: <b>+{pts}</b> ball {stars}"
+        kaizen_line = f"🏆 Кайдзен: <b>+{pts}</b> балл {stars}"
 
     pause_part = ""
     if norm.pause_minutes >= 0.5:
-        pause_part = f"\n⏸ Pauza: <b>{fmt_minutes(norm.pause_minutes)}</b> <i>(normaga qo'shiladi)</i>"
+        pause_part = f"\n⏸ Пауза: <b>{fmt_minutes(norm.pause_minutes)}</b> <i>(входит в норму)</i>"
 
     lines = [
         banner,
         "",
-        "📊 <b>MESTA YAKUNLANDI</b>",
+        "📊 <b>MESTA ЗАВЕРШЕНА</b>",
         "",
         f"👤 <b>{name}</b>",
         f"🕐 {date_str}  ·  <b>{fmt_hm(started_at)}</b> → <b>{fmt_hm(finished_at)}</b>",
         "",
         _SEP,
-        f"📦 <b>{actual}</b> pozitsiya{pause_part}",
+        f"📦 <b>{actual}</b> поз.{pause_part}",
     ]
     if verdict:
         lines.append(verdict)
@@ -156,8 +173,8 @@ def finish_message(
             bar,
             "",
             _SEP,
-            f"🕐 Jami: <b>{total_str}</b>  ·  📐 Norma: <b>{norm_str}</b>",
-            f"▶️ Ish: <b>{work_str}</b>",
+            f"🕐 Итого: <b>{total_str}</b>  ·  📐 Норма: <b>{norm_str}</b>",
+            f"▶️ Работа: <b>{work_str}</b>",
         ]
     )
 

@@ -47,7 +47,7 @@ class LiveTimerService:
         self._entries: dict[int, _TimerEntry] = {}
 
     def _safe_name(self, name: str) -> str:
-        return html.escape((name or "Noma'lum").strip() or "Noma'lum")
+        return html.escape((name or "Неизвестно").strip() or "Неизвестно")
 
     def render(
         self,
@@ -63,12 +63,12 @@ class LiveTimerService:
         safe = self._safe_name(name)
 
         if paused:
-            header = "⏸ <b>PAUZADA</b>"
-            sub = "Sekundomer to'xtatilgan"
+            header = "⏸ <b>НА ПАУЗЕ</b>"
+            sub = "Секундомер остановлен"
         else:
             pulse = _RUN_FRAMES[tick % len(_RUN_FRAMES)]
-            header = f"{pulse} <b>MESTA — ONLAYN SEKUNDOMER</b> {pulse}"
-            sub = "Ish vaqti hisoblanmoqda..."
+            header = f"{pulse} <b>МЕСТА — ОНЛАЙН-СЕКУНДОМЕР</b> {pulse}"
+            sub = "Идёт учёт рабочего времени..."
 
         lines = [
             header,
@@ -78,13 +78,13 @@ class LiveTimerService:
             f"<i>{sub}</i>",
         ]
         if pause_sec >= 1:
-            lines.append(f"⏸ Pauza: <b>{fmt_stopwatch(pause_sec)}</b>")
+            lines.append(f"⏸ Пауза: <b>{fmt_stopwatch(pause_sec)}</b>")
         lines.extend(
             [
                 "",
                 _SEP,
-                f"📐 Norma: <b>1 poz = {mpp:g} daq</b>",
-                "<i>Tayyor bo'lsa «Yakunlash» bosing</i>",
+                f"📐 Норма: <b>1 поз = {mpp:g} мин</b>",
+                "<i>Когда готово — нажмите «Завершить»</i>",
             ]
         )
         return "\n".join(lines)

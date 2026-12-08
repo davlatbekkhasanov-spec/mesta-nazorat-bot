@@ -46,13 +46,13 @@ def fmt_minutes(m: float) -> str:
     if whole >= 60:
         h, mins = divmod(whole, 60)
         if mins or sec:
-            return f"{h} soat {mins} daq" + (f" {sec} son" if sec else "")
-        return f"{h} soat"
+            return f"{h} ч {mins} мин" + (f" {sec} сек" if sec else "")
+        return f"{h} ч"
     if whole and sec:
-        return f"{whole} daq {sec} son"
+        return f"{whole} мин {sec} сек"
     if whole:
-        return f"{whole} daqiqa"
-    return f"{sec} soniya"
+        return f"{whole} мин"
+    return f"{sec} сек"
 
 
 def fmt_clock_from_seconds(sec: float) -> str:

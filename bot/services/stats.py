@@ -116,31 +116,31 @@ def format_report(report: PeriodReport) -> str:
         f"📈 <b>{report.title}</b>",
         f"<i>{report.since.astimezone(tz()).strftime('%d.%m.%Y')} — "
         f"{report.until.astimezone(tz()).strftime('%d.%m.%Y %H:%M')}</i>\n",
-        f"Umumiy pozitsiyalar: <b>{report.total_positions}</b>",
-        f"Sessiyalar: <b>{report.total_sessions}</b>",
+        f"Всего позиций: <b>{report.total_positions}</b>",
+        f"Смен: <b>{report.total_sessions}</b>",
     ]
     if report.avg_min_per_position is not None:
-        lines.append(f"O'rtacha pozitsiya vaqti: <b>{report.avg_min_per_position:.1f} daq</b>")
+        lines.append(f"Среднее время на позицию: <b>{report.avg_min_per_position:.1f} мин</b>")
     else:
-        lines.append("O'rtacha pozitsiya vaqti: <b>—</b>")
+        lines.append("Среднее время на позицию: <b>—</b>")
 
     if report.best:
         lines.append(
-            f"\n🏆 Eng samarali: <b>{report.best.name}</b> "
-            f"({report.best.avg_min_per_position:.1f} daq/poz, {report.best.positions} ta)"
+            f"\n🏆 Самый эффективный: <b>{report.best.name}</b> "
+            f"({report.best.avg_min_per_position:.1f} мин/поз., {report.best.positions} шт.)"
         )
     if report.worst and report.worst.name != (report.best.name if report.best else ""):
         lines.append(
-            f"🐢 Eng sekin: <b>{report.worst.name}</b> "
-            f"({report.worst.avg_min_per_position:.1f} daq/poz, {report.worst.positions} ta)"
+            f"🐢 Самый медленный: <b>{report.worst.name}</b> "
+            f"({report.worst.avg_min_per_position:.1f} мин/поз., {report.worst.positions} шт.)"
         )
 
     if report.workers:
-        lines.append("\n<b>Xodimlar:</b>")
+        lines.append("\n<b>Сотрудники:</b>")
         for i, w in enumerate(report.workers[:15], 1):
-            avg = f"{w.avg_min_per_position:.1f} daq" if w.avg_min_per_position is not None else "—"
-            lines.append(f"{i}. {w.name} — {w.positions} poz · {avg}")
+            avg = f"{w.avg_min_per_position:.1f} мин" if w.avg_min_per_position is not None else "—"
+            lines.append(f"{i}. {w.name} — {w.positions} поз. · {avg}")
         if len(report.workers) > 15:
-            lines.append(f"<i>… va yana {len(report.workers) - 15} kishi</i>")
+            lines.append(f"<i>… и ещё {len(report.workers) - 15}</i>")
 
     return "\n".join(lines)
