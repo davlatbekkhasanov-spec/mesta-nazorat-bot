@@ -139,13 +139,16 @@ def _apply_schema_patches(engine) -> None:
 
 
 async def migrate_legacy_tg_ids() -> None:
-    """Postgres: eski Farrux/Ozodbek telegram_id → Pulat/Shoxijaxon."""
-    from bot.employee_registry import LEGACY_TG_ID_MAP
+    """Postgres: eski telegram_id → joriy (hub LEGACY_TG_ID_MAP bilan bir xil)."""
+    from bot.employee_registry import LEGACY_TG_ID_MAP, TG_EMPLOYEE, operator_display_name
     from bot.database.session import require_session_local
 
     factory = require_session_local()
     async with factory() as session:
-        for old_tg, (new_tg, canon_name) in LEGACY_TG_ID_MAP.items():
+        for old_tg, new_tg in LEGACY_TG_ID_MAP.items():
+            new_tg = int(new_tg)
+            old_tg = int(old_tg)
+            canon_name = TG_EMPLOYEE.get(new_tg) or operator_display_name(new_tg)
             new_exists = await session.scalar(
                 text("SELECT 1 FROM users WHERE telegram_id = :new LIMIT 1"),
                 {"new": new_tg},
@@ -160,7 +163,7 @@ async def migrate_legacy_tg_ids() -> None:
                     text(
                         """
                         UPDATE users
-                        SET telegram_id = :new, full_name = :name
+                        SET telegram_id = :new, full_name = COALESCE(NULLIF(full_name, ''), :name)
                         WHERE telegram_id = :old
                         """
                     ),
