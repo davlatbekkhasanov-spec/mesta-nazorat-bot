@@ -189,6 +189,17 @@ async def migrate_legacy_tg_ids() -> None:
     log.info("Legacy TG ID migration applied")
 
 
+async def ensure_team_users() -> None:
+    from bot.database.session import require_session_local
+    from bot.database.team_users import ensure_canonical_team_users
+
+    factory = require_session_local()
+    async with factory() as session:
+        n = await ensure_canonical_team_users(session)
+        if n:
+            await session.commit()
+
+
 async def sync_admins_from_env() -> None:
     from bot.database.session import require_session_local
 
