@@ -7,7 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from bot.database.models import PositionLog, SessionStatus, User, WorkSession
-from bot.employee_registry import display_name_for_user
+from bot.database.team_users import find_user_by_telegram_variants
+from bot.employee_registry import canonical_tg_id, display_name_for_user, tg_id_lookup_variants
 from bot.utils.norm import NormStatus, evaluate_norm
 from bot.utils.time_fmt import now_dt, session_pause_seconds, session_work_seconds
 
@@ -47,13 +48,16 @@ def _close_pause(ws: WorkSession) -> None:
 
 
 async def get_or_create_user(session: AsyncSession, telegram_id: int, full_name: str) -> User:
-    canon = display_name_for_user(telegram_id, full_name)
-    user = await session.scalar(select(User).where(User.telegram_id == telegram_id))
+    canon_tid = int(canonical_tg_id(telegram_id) or telegram_id)
+    canon = display_name_for_user(canon_tid, full_name)
+    user = await find_user_by_telegram_variants(session, telegram_id)
     if user:
+        if int(user.telegram_id) != canon_tid:
+            user.telegram_id = canon_tid
         if canon and user.full_name != canon:
             user.full_name = canon
         return user
-    user = User(telegram_id=telegram_id, full_name=canon or full_name or "Неизвестно")
+    user = User(telegram_id=canon_tid, full_name=canon or full_name or "Неизвестно")
     session.add(user)
     await session.flush()
     return user
@@ -69,7 +73,7 @@ async def cancel_open_sessions(session: AsyncSession, telegram_id: int) -> int:
     q = (
         select(WorkSession)
         .join(User)
-        .where(User.telegram_id == telegram_id, WorkSession.status.in_(open_statuses))
+        .where(User.telegram_id.in_(tg_id_lookup_variants(telegram_id)), WorkSession.status.in_(open_statuses))
         .options(joinedload(WorkSession.user))
     )
     rows = (await session.scalars(q)).all()
@@ -94,7 +98,7 @@ async def get_open_session(session: AsyncSession, telegram_id: int) -> WorkSessi
     q = (
         select(WorkSession)
         .join(User)
-        .where(User.telegram_id == telegram_id, WorkSession.status.in_(open_statuses))
+        .where(User.telegram_id.in_(tg_id_lookup_variants(telegram_id)), WorkSession.status.in_(open_statuses))
         .options(joinedload(WorkSession.user))
     )
     return await session.scalar(q)

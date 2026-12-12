@@ -11,7 +11,13 @@ from aiogram.types import ErrorEvent
 from sqlalchemy import text
 
 from bot.config import get_settings
-from bot.database.bootstrap import migrate_legacy_tg_ids, run_migrations, setup_database, sync_admins_from_env
+from bot.database.bootstrap import (
+    ensure_team_users,
+    migrate_legacy_tg_ids,
+    run_migrations,
+    setup_database,
+    sync_admins_from_env,
+)
 from bot.database.session import require_session_local
 from bot.database.models import SessionStatus
 from bot.handlers import setup_routers
@@ -44,6 +50,7 @@ async def main() -> None:
             run_migrations(db_url)
             await sync_admins_from_env()
             await migrate_legacy_tg_ids()
+            await ensure_team_users()
             last_exc = None
             break
         except Exception as exc:
