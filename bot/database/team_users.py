@@ -19,7 +19,15 @@ log = logging.getLogger(__name__)
 async def find_user_by_telegram_variants(session: AsyncSession, telegram_id: int):
     from bot.database.models import User
 
+    canon = canonical_tg_id(telegram_id)
+    if canon is not None:
+        user = await session.scalar(select(User).where(User.telegram_id == int(canon)))
+        if user:
+            return user
+
     for tid in sorted(tg_id_lookup_variants(telegram_id)):
+        if canon is not None and int(tid) == int(canon):
+            continue
         user = await session.scalar(select(User).where(User.telegram_id == tid))
         if user:
             return user
@@ -37,6 +45,9 @@ async def ensure_canonical_team_users(session: AsyncSession) -> int:
         if canon_row:
             if name and canon_row.full_name != name:
                 canon_row.full_name = name
+                touched += 1
+            if not canon_row.is_active:
+                canon_row.is_active = True
                 touched += 1
             for variant in tg_id_lookup_variants(tid):
                 if int(variant) == tid:

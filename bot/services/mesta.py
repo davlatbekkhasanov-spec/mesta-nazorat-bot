@@ -53,9 +53,15 @@ async def get_or_create_user(session: AsyncSession, telegram_id: int, full_name:
     user = await find_user_by_telegram_variants(session, telegram_id)
     if user:
         if int(user.telegram_id) != canon_tid:
-            user.telegram_id = canon_tid
+            canon_user = await session.scalar(select(User).where(User.telegram_id == canon_tid))
+            if canon_user and canon_user.id != user.id:
+                user = canon_user
+            else:
+                user.telegram_id = canon_tid
         if canon and user.full_name != canon:
             user.full_name = canon
+        if not user.is_active:
+            user.is_active = True
         return user
     user = User(telegram_id=canon_tid, full_name=canon or full_name or "Неизвестно")
     session.add(user)
